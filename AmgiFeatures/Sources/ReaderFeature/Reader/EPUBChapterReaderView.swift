@@ -184,7 +184,7 @@ struct EPUBChapterReaderView: View {
             EPUBPageViewControllerHost(
                 book: book,
                 chapterContents: model.chapterContents,
-                chapterIndex: Binding(get: { chapterIndex }, set: changeChapter),
+                chapterIndex: Binding(get: { chapterIndex }, set: { newIndex in changeChapter(newIndex) }),
                 styleTokens: styleTokens,
                 pendingRestoreFraction: position.restoreTarget,
                 pagingEnabled: lookupRequest == nil,
@@ -339,7 +339,7 @@ struct EPUBChapterReaderView: View {
     @ViewBuilder
     private var endOfBookToast: some View {
         if endOfBookToastVisible {
-            Button(action: dismissEndOfBookToast) {
+            Button(action: { dismissEndOfBookToast() }) {
                 Text("End of book", bundle: .module)
                     .amgiFont(.captionBold)
                     .padding(.horizontal, 14)
