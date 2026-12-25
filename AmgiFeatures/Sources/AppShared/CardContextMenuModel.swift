@@ -25,6 +25,7 @@ public import Observation
 @MainActor
 public final class CardContextMenuModel {
     var isMarkedNote = false
+    var isSuspended = false
     public var currentFlag: UInt32 = 0
     var canUndo = false
     var isUndoing = false
@@ -42,7 +43,19 @@ public final class CardContextMenuModel {
     // MARK: - Actions (return shouldAdvance on success, nil on failure)
 
     func suspend(_ cardId: CardID) async -> Bool? {
-        await run(L("Suspend failed")) { try await cardClient.suspend(cardId); return true }
+        await run(L("Suspend failed")) {
+            try await cardClient.suspend(cardId)
+            isSuspended = true
+            return true
+        }
+    }
+
+    func unsuspend(_ cardId: CardID) async -> Bool? {
+        await run(L("Unsuspend failed")) {
+            try await cardClient.unsuspend(cardId)
+            isSuspended = false
+            return false
+        }
     }
 
     func bury(_ cardId: CardID) async -> Bool? {
@@ -79,7 +92,10 @@ public final class CardContextMenuModel {
     }
 
     func suspendNote(_ noteId: NoteID) async -> Bool? {
-        await noteAction(noteId, L("Suspend note failed")) { try await cardClient.suspend($0) }
+        await noteAction(noteId, L("Suspend note failed")) {
+            try await cardClient.suspend($0)
+            isSuspended = true
+        }
     }
 
     func buryNote(_ noteId: NoteID) async -> Bool? {
@@ -100,6 +116,7 @@ public final class CardContextMenuModel {
         defer { isUndoing = false }
         do {
             try await cardClient.undoLast()
+            await refreshSuspendedState(cardId)
             return true
         } catch {
             setError(L("Undo failed: \(error.localizedDescription)"))
@@ -113,6 +130,7 @@ public final class CardContextMenuModel {
     func load(cardId: CardID, noteId: NoteID?) async {
         await loadMarkedState(noteId)
         currentFlag = (try? await cardClient.getCardFlags(cardId)) ?? 0
+        await refreshSuspendedState(cardId)
         await refreshUndoAvailability()
     }
 
@@ -148,6 +166,10 @@ public final class CardContextMenuModel {
         } catch {
             isMarkedNote = false
         }
+    }
+
+    private func refreshSuspendedState(_ cardId: CardID) async {
+        isSuspended = (try? await cardClient.isSuspended(cardId)) ?? false
     }
 
     private func refreshUndoAvailability() async {
