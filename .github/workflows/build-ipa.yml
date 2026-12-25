@@ -88,65 +88,37 @@ jobs:
           echo "=== Files in AmgiApp/ ==="
           ls -la AmgiApp/
 
-      - name: Build unsigned xcarchive
+      - name: Build unsigned app
         run: |
           set -o pipefail
-          build() {
-            xcodebuild archive \
-              -workspace AmgiApp/AmgiApp.xcworkspace \
-              -scheme AmgiApp \
-              -configuration Release \
-              -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" \
-              -destination 'generic/platform=iOS' \
-              ONLY_ACTIVE_ARCH=NO \
-              CODE_SIGN_IDENTITY="" \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO \
-              -disableAutomaticPackageResolution \
-              -skipPackagePluginValidation \
-              -skipMacroValidation \
-              2>&1 | tee build.log
-          }
-
-          inspect() {
-            echo "=== AnkiClients files ==="
-            find "$HOME/Library/Developer/Xcode/DerivedData" -path '*AnkiClients.framework*' -exec ls -ld {} + || true
-          }
-
-          if ! build; then
-            inspect
-            echo "=== Retrying the archive ==="
-            build || { inspect; exit 1; }
-          fi
-
-          if [ ! -d "$RUNNER_TEMP/AmgiApp.xcarchive" ]; then
-            echo "Archive output not found at $RUNNER_TEMP/AmgiApp.xcarchive"
-            exit 1
-          fi
-          echo "Archive build successful."
+          xcodebuild build \
+            -workspace AmgiApp/AmgiApp.xcworkspace \
+            -scheme AmgiApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -disableAutomaticPackageResolution \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            2>&1 | tee build.log
 
       - name: Package .app into unsigned .ipa
         run: |
-          ARCHIVE_PATH="$RUNNER_TEMP/AmgiApp.xcarchive"
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/AmgiApp.app"
 
-          echo "=== Archive contents ==="
-          find "$ARCHIVE_PATH" -maxdepth 3 | head -30
-
-          APP_PATH=$(find "$ARCHIVE_PATH/Products/Applications" -name "*.app" | head -1)
-          echo "Found app: $APP_PATH"
-
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: No .app found in archive"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: No app found at $APP_PATH"
             exit 1
           fi
 
           mkdir -p /tmp/Payload
-          cp -r "$APP_PATH" /tmp/Payload/
+          cp -R "$APP_PATH" /tmp/Payload/
 
           cd /tmp
-          zip -r AmgiApp-unsigned.ipa Payload
-
-          echo "=== IPA created ==="
+          zip -qry AmgiApp-unsigned.ipa Payload
           ls -lh /tmp/AmgiApp-unsigned.ipa
 
       - name: Upload unsigned IPA
