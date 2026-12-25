@@ -1,6 +1,7 @@
 @testable import AnkiClients
 import AnkiKit
 import Foundation
+import Synchronization
 import Testing
 
 @Suite("Merge recovery")
@@ -18,9 +19,9 @@ struct MergeRecoveryTests {
         var backups: [URL] = []
         for payload in [Data([1]), Data([2])] {
             let task = Task { () async throws -> SyncError? in
-                var calls: [Stage] = []
+                let calls = Mutex<[Stage]>([])
                 func run(_ current: Stage) throws {
-                    calls.append(current)
+                    calls.withLock { $0.append(current) }
                     guard stage == current else { return }
                     if cancel {
                         withUnsafeCurrentTask { $0?.cancel() }
@@ -28,7 +29,9 @@ struct MergeRecoveryTests {
                         throw SyncError(message: "Interrupted")
                     }
                 }
-                defer { #expect(calls == Array(Stage.allCases.prefix(stage.rawValue + 1))) }
+                defer {
+                    #expect(calls.withLock { $0 } == Array(Stage.allCases.prefix(stage.rawValue + 1)))
+                }
                 do {
                     try await SyncClient.runMerge(
                         in: folder, now: now,
@@ -83,25 +86,25 @@ struct MergeRecoveryTests {
         let recentURL = folder.appendingPathComponent(recent)
         try Data().write(to: recentURL)
         try files.setAttributes([.modificationDate: now.addingTimeInterval(-6 * 86_400)], ofItemAtPath: recentURL.path)
-        var calls: [Stage] = []
+        let calls = Mutex<[Stage]>([])
         let payload = Data([42])
         try await SyncClient.runMerge(
             in: folder, now: now,
             exportBackup: { path in
-                calls.append(.export)
+                calls.withLock { $0.append(.export) }
                 try payload.write(to: URL(fileURLWithPath: path))
             },
             fullSync: { direction, media in
-                calls.append(direction == .download ? .download : .upload)
+                calls.withLock { $0.append(direction == .download ? .download : .upload) }
                 #expect(media == (direction == .upload))
             },
             importBackup: { path in
-                calls.append(.mergeImport)
+                calls.withLock { $0.append(.mergeImport) }
                 let imported = try Data(contentsOf: URL(fileURLWithPath: path))
                 #expect(imported == payload)
             }
         )
-        #expect(calls == Stage.allCases)
+        #expect(calls.withLock { $0 } == Stage.allCases)
         let remaining = try files.contentsOfDirectory(atPath: folder.path)
         #expect(remaining.sorted() == (unrelated + [directory.lastPathComponent, recent]).sorted())
     }
