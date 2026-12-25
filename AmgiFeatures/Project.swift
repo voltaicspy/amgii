@@ -230,7 +230,8 @@ let project = AmgiModule.project(
             resources: [
                 .glob(pattern: .relativeToManifest("Sources/ReaderFeature/Resources/Localizable.xcstrings")),
             ],
-            cxx: true
+            cxx: true,
+            disableWholeModuleOptimization: true
         ),
         AmgiModule.target(
             "SyncFeature",

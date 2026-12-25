@@ -11,7 +11,8 @@ public enum AmgiModule {
         tests: Bool = false,
         watchOS: Bool = false,
         cxx: Bool = false,
-        unsafeBoundary: Bool = false
+        unsafeBoundary: Bool = false,
+        disableWholeModuleOptimization: Bool = false
     ) -> Target {
         let sourceDirectory = tests ? "Tests" : "Sources"
         let sourcePath = "\(sourceDirectory)/\(name)/**/*.swift"
@@ -26,7 +27,11 @@ public enum AmgiModule {
             resources: resources,
             dependencies: dependencies,
             settings: swiftSettings(
-                package: package, cxx: cxx, unsafeBoundary: unsafeBoundary, resources: resources != nil
+                package: package,
+                cxx: cxx,
+                unsafeBoundary: unsafeBoundary,
+                resources: resources != nil,
+                disableWholeModuleOptimization: disableWholeModuleOptimization
             )
         )
     }

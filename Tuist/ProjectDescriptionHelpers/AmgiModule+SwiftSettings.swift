@@ -2,7 +2,13 @@ import Foundation
 import ProjectDescription
 
 extension AmgiModule {
-    static func swiftSettings(package: String, cxx: Bool, unsafeBoundary: Bool, resources: Bool) -> Settings {
+    static func swiftSettings(
+        package: String,
+        cxx: Bool,
+        unsafeBoundary: Bool,
+        resources: Bool,
+        disableWholeModuleOptimization: Bool
+    ) -> Settings {
         var flags = swiftLanguageFlags(package: package, unsafeBoundary: unsafeBoundary)
         var base: SettingsDictionary = ["SWIFT_VERSION": "6.0"]
 
@@ -23,7 +29,8 @@ extension AmgiModule {
 
         return .settings(
             base: base,
-            debug: debugDiagnosticSettings(swiftFlags: flags, unsafeBoundary: unsafeBoundary)
+            debug: debugDiagnosticSettings(swiftFlags: flags, unsafeBoundary: unsafeBoundary),
+            release: disableWholeModuleOptimization ? ["SWIFT_COMPILATION_MODE": "singlefile"] : [:]
         )
     }
 
