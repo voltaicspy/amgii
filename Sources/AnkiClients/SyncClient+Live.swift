@@ -110,9 +110,9 @@ extension SyncClient: DependencyKey {
         in folder: URL,
         now: Date = Date(),
         progress: (@Sendable (String) -> Void)? = nil,
-        exportBackup: (String) async throws -> Void,
-        fullSync: (SyncDirection, Bool) async throws -> Void,
-        importBackup: (String) async throws -> Void
+        exportBackup: @Sendable (String) async throws -> Void,
+        fullSync: @Sendable (SyncDirection, Bool) async throws -> Void,
+        importBackup: @Sendable (String) async throws -> Void
     ) async throws {
         try Task.checkCancellation()
         let backupURL = try makeMergeBackupURL(in: folder, now: now)
@@ -127,7 +127,7 @@ extension SyncClient: DependencyKey {
             throw SyncError(message: "Merge failed during backup: \(error.localizedDescription)")
         }
 
-        func wrap(_ stage: String, _ work: () async throws -> Void) async throws {
+        func wrap(_ stage: String, _ work: @Sendable () async throws -> Void) async throws {
             do {
                 try Task.checkCancellation()
                 try await work()
