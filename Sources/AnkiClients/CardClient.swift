@@ -14,6 +14,8 @@ public struct CardClient: Sendable {
     public var fetchDue: @Sendable (_ deckId: DeckID) async throws -> [CardRecord]
     public var fetchByNote: @Sendable (_ noteId: NoteID) async throws -> [CardRecord]
     public var suspend: @Sendable (_ cardId: CardID) async throws -> Void
+    public var unsuspend: @Sendable (_ cardId: CardID) async throws -> Void
+    public var isSuspended: @Sendable (_ cardId: CardID) async throws -> Bool
     public var bury: @Sendable (_ cardId: CardID) async throws -> Void
     public var flag: @Sendable (_ cardId: CardID, _ value: UInt32) async throws -> Void
     public var resetToNew: @Sendable (_ cardId: CardID) async throws -> Void

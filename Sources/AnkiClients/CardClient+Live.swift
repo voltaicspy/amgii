@@ -61,6 +61,13 @@ extension CardClient: DependencyKey {
             suspend: { cardId in
                 try await backend.invoke(.suspendCards(cardIds: [cardId]))
             },
+            unsuspend: { cardId in
+                try await backend.invoke(.restoreCards(cardIds: [cardId]))
+            },
+            isSuspended: { cardId in
+                // Queue -1 is Anki's "suspended".
+                try await backend.invoke(.getCard(id: cardId)).queue == -1
+            },
             bury: { cardId in
                 try await backend.invoke(.buryCards(cardIds: [cardId]))
             },
