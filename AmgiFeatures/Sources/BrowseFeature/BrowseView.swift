@@ -61,6 +61,9 @@ package struct BrowseView: View {
             // restart one search — SwiftUI cancels the previous run, which is
             // what debounces the typing and keeps a stale result from landing.
             .task(id: model.searchQuery) { await model.performSearch() }
+            // A new search or filter drops the selection, so a batch action
+            // can't hit notes that are no longer listed.
+            .onChange(of: model.searchQuery) { selectionState.selectedNoteIDs = [] }
             .sensoryFeedback(trigger: selectionState.isSelectMode) { _, entered in
                 entered ? .selection : nil
             }
@@ -168,6 +171,15 @@ package struct BrowseView: View {
                     selectionState.exitSelectMode()
                 }
             }
+            ToolbarItem(placement: .cancellationAction) {
+                // `allNotes`, not `notes`: the list only loads a page at a time.
+                let ids = model.allNotes.map(\.id)
+                Button(selectionState.containsAll(ids) ? L("Deselect All") : L("Select All")) {
+                    selectionState.toggleSelectAll(ids)
+                }
+                .keyboardShortcut("a", modifiers: .command)
+                .disabled(model.isLoading || ids.isEmpty)
+            }
             selectionToolbar
         } else {
             ToolbarItem(placement: .primaryAction) {
@@ -222,10 +234,15 @@ package struct BrowseView: View {
     @ToolbarContentBuilder
     private var selectionToolbar: some ToolbarContent {
         ToolbarItem(placement: .bottomBar) {
-            Button {
-                suspendSelected()
+            Menu {
+                Button { suspendSelected() } label: {
+                    Label(L("Suspend"), systemImage: "pause.circle")
+                }
+                Button { unsuspendSelected() } label: {
+                    Label(L("Unsuspend"), systemImage: "play.circle")
+                }
             } label: {
-                Label(L("Suspend"), systemImage: "pause.circle")
+                Label(L("Suspend or Unsuspend"), systemImage: "playpause.circle")
             }
             .disabled(selectionState.isEmpty)
         }
@@ -283,6 +300,12 @@ package struct BrowseView: View {
         let ids = selectionState.selectedNoteIDs
         selectionState.exitSelectMode()
         Task { await model.suspendSelected(ids) }
+    }
+
+    private func unsuspendSelected() {
+        let ids = selectionState.selectedNoteIDs
+        selectionState.exitSelectMode()
+        Task { await model.unsuspendSelected(ids) }
     }
 
     private func applyFlag(_ value: UInt32) {
@@ -422,6 +445,7 @@ struct BrowseContent: View {
                     NoteContextMenuButton(model: model, noteId: note.id) {
                         Task { await model.performSearch() }
                     }
+                    .id(model.menuRevision)
                 }
                 .contentShape(Rectangle())
                 .simultaneousGesture(

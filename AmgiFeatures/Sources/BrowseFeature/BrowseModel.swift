@@ -47,6 +47,8 @@ final class BrowseModel {
     private(set) var searchFailed = false
     var hasMorePages = true
     var allTags: [String] = []
+    /// Bumped after a batch action so each row's card menu reloads its state.
+    private(set) var menuRevision = 0
     var activeTag: String?
     var sortOrder: BrowseSortOrder = .dateDesc {
         didSet { resort() }
@@ -236,6 +238,16 @@ final class BrowseModel {
         await runBatch(.suspend, over: cardIDs) { try await self.cardClient.suspend($0) }
     }
 
+    func unsuspendSelected(_ noteIDs: Set<NoteID>) async {
+        var cardIDs: [CardID] = []
+        for id in await collectCardIDs(for: noteIDs) {
+            // Only suspended cards: restoring would also unbury buried ones.
+            // If the check fails, try anyway so the failure gets reported.
+            if (try? await cardClient.isSuspended(id)) ?? true { cardIDs.append(id) }
+        }
+        await runBatch(.unsuspend, over: cardIDs) { try await self.cardClient.unsuspend($0) }
+    }
+
     func flagSelected(_ noteIDs: Set<NoteID>, value: UInt32) async {
         let cardIDs = await collectCardIDs(for: noteIDs)
         await runBatch(.flag, over: cardIDs) { try await self.cardClient.flag($0, value) }
@@ -273,6 +285,7 @@ final class BrowseModel {
                 : Self.partialBatchFailureMessage(verb, failures: failures, total: ids.count, reason: reason)
         }
         await performSearch()
+        menuRevision += 1
     }
 
     // MARK: - Query
@@ -308,7 +321,7 @@ final class BrowseModel {
 // MARK: - Batch failure messages
 
 enum BatchVerb: String {
-    case delete, suspend, flag
+    case delete, suspend, unsuspend, flag
 }
 
 extension BrowseModel {
@@ -316,6 +329,7 @@ extension BrowseModel {
         switch verb {
         case .delete: L("Couldn't delete \(failures) items: \(reason)")
         case .suspend: L("Couldn't suspend \(failures) items: \(reason)")
+        case .unsuspend: L("Couldn't unsuspend \(failures) items: \(reason)")
         case .flag: L("Couldn't flag \(failures) items: \(reason)")
         }
     }
@@ -324,6 +338,7 @@ extension BrowseModel {
         switch verb {
         case .delete: L("\(failures) of \(total) items couldn't be deleted: \(reason)")
         case .suspend: L("\(failures) of \(total) items couldn't be suspended: \(reason)")
+        case .unsuspend: L("\(failures) of \(total) items couldn't be unsuspended: \(reason)")
         case .flag: L("\(failures) of \(total) items couldn't be flagged: \(reason)")
         }
     }

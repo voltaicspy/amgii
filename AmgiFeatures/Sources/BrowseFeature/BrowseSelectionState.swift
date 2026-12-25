@@ -43,6 +43,15 @@ struct BrowseSelectionState: Equatable, Sendable {
     }
     #endif
 
+    /// Selects every given note, or clears the selection if all already are.
+    mutating func toggleSelectAll(_ ids: [NoteID]) {
+        selectedNoteIDs = containsAll(ids) ? [] : Set(ids)
+    }
+
+    func containsAll(_ ids: [NoteID]) -> Bool {
+        !ids.isEmpty && selectedNoteIDs.count == ids.count && selectedNoteIDs.isSuperset(of: ids)
+    }
+
     mutating func exitSelectMode() {
         isSelectMode = false
         selectedNoteIDs = []
