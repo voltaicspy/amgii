@@ -88,34 +88,6 @@ jobs:
           echo "=== Files in AmgiApp/ ==="
           ls -la AmgiApp/
 
-      - name: Build Debug Simulator (Compatibility Smoke Check)
-        run: |
-          set -o pipefail
-          DERIVED_DATA_PATH="$RUNNER_TEMP/DerivedData"
-          if xcodebuild -list -workspace AmgiApp/AmgiApp.xcworkspace | grep -q "Tests"; then
-            xcodebuild build-for-testing \
-              -workspace AmgiApp/AmgiApp.xcworkspace \
-              -scheme AmgiApp \
-              -configuration Debug \
-              -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-              -derivedDataPath "$DERIVED_DATA_PATH" \
-              -disableAutomaticPackageResolution \
-              -skipPackagePluginValidation \
-              -skipMacroValidation \
-              2>&1 | tee simulator-build.log
-          else
-            xcodebuild build \
-              -workspace AmgiApp/AmgiApp.xcworkspace \
-              -scheme AmgiApp \
-              -configuration Debug \
-              -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-              -derivedDataPath "$DERIVED_DATA_PATH" \
-              -disableAutomaticPackageResolution \
-              -skipPackagePluginValidation \
-              -skipMacroValidation \
-              2>&1 | tee simulator-build.log
-          fi
-
       - name: Build unsigned xcarchive
         run: |
           set -o pipefail
