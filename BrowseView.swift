@@ -234,10 +234,15 @@ package struct BrowseView: View {
     @ToolbarContentBuilder
     private var selectionToolbar: some ToolbarContent {
         ToolbarItem(placement: .bottomBar) {
-            Button {
-                suspendSelected()
+            Menu {
+                Button { suspendSelected() } label: {
+                    Label(L("Suspend"), systemImage: "pause.circle")
+                }
+                Button { unsuspendSelected() } label: {
+                    Label(L("Unsuspend"), systemImage: "play.circle")
+                }
             } label: {
-                Label(L("Suspend"), systemImage: "pause.circle")
+                Label(L("Suspend or Unsuspend"), systemImage: "playpause.circle")
             }
             .disabled(selectionState.isEmpty)
         }
@@ -295,6 +300,12 @@ package struct BrowseView: View {
         let ids = selectionState.selectedNoteIDs
         selectionState.exitSelectMode()
         Task { await model.suspendSelected(ids) }
+    }
+
+    private func unsuspendSelected() {
+        let ids = selectionState.selectedNoteIDs
+        selectionState.exitSelectMode()
+        Task { await model.unsuspendSelected(ids) }
     }
 
     private func applyFlag(_ value: UInt32) {
@@ -434,6 +445,7 @@ struct BrowseContent: View {
                     NoteContextMenuButton(model: model, noteId: note.id) {
                         Task { await model.performSearch() }
                     }
+                    .id(model.menuRevision)
                 }
                 .contentShape(Rectangle())
                 .simultaneousGesture(
