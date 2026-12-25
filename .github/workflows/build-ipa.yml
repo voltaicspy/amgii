@@ -91,20 +91,33 @@ jobs:
       - name: Build unsigned xcarchive
         run: |
           set -o pipefail
-          xcodebuild archive \
-            -workspace AmgiApp/AmgiApp.xcworkspace \
-            -scheme AmgiApp \
-            -configuration Release \
-            -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" \
-            -destination 'generic/platform=iOS' \
-            ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            -disableAutomaticPackageResolution \
-            -skipPackagePluginValidation \
-            -skipMacroValidation \
-            2>&1 | tee build.log
+          build() {
+            xcodebuild archive \
+              -workspace AmgiApp/AmgiApp.xcworkspace \
+              -scheme AmgiApp \
+              -configuration Release \
+              -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" \
+              -destination 'generic/platform=iOS' \
+              ONLY_ACTIVE_ARCH=NO \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              -disableAutomaticPackageResolution \
+              -skipPackagePluginValidation \
+              -skipMacroValidation \
+              2>&1 | tee build.log
+          }
+
+          inspect() {
+            echo "=== AnkiClients files ==="
+            find "$HOME/Library/Developer/Xcode/DerivedData" -path '*AnkiClients.framework*' -exec ls -ld {} + || true
+          }
+
+          if ! build; then
+            inspect
+            echo "=== Retrying the archive ==="
+            build || { inspect; exit 1; }
+          fi
 
           if [ ! -d "$RUNNER_TEMP/AmgiApp.xcarchive" ]; then
             echo "Archive output not found at $RUNNER_TEMP/AmgiApp.xcarchive"
